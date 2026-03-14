@@ -1,0 +1,237 @@
+{
+  "_hostedLeagues": {
+    "QWP410": {
+      "id": "QWP410",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481293343345348741",
+      "threadId": null,
+      "createdAt": 1773238253843
+    },
+    "G9K45T": {
+      "id": "G9K45T",
+      "hostId": "1242463735176626188",
+      "hostTag": "darkxmvsd",
+      "format": "4v4",
+      "type": "Swift Game",
+      "perks": "No Perks",
+      "region": "North America",
+      "totalSpots": 8,
+      "players": [
+        "1242463735176626188",
+        "1180944141291634728"
+      ],
+      "status": "open",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481294092930646187",
+      "threadId": null,
+      "createdAt": 1773238432653
+    },
+    "SR2SN2": {
+      "id": "SR2SN2",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728",
+        "1242463735176626188"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481294900992409641",
+      "threadId": "1481294903345418443",
+      "createdAt": 1773238625307
+    },
+    "1QRG8Q": {
+      "id": "1QRG8Q",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481326911614357596",
+      "threadId": "1481326913644527808",
+      "createdAt": 1773246257249
+    },
+    "T42455": {
+      "id": "T42455",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728",
+        "1141562764125544498"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481447518305779832",
+      "threadId": "1481447520449204234",
+      "createdAt": 1773275012116
+    },
+    "TK9X7T": {
+      "id": "TK9X7T",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481450254787285083",
+      "threadId": "1481450259346624584",
+      "createdAt": 1773275664461
+    },
+    "1IJVSX": {
+      "id": "1IJVSX",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481450561860665498",
+      "threadId": "1481450566113693798",
+      "createdAt": 1773275737754
+    },
+    "ZE2A19": {
+      "id": "ZE2A19",
+      "hostId": "1466140159706792041",
+      "hostTag": "cloudufo.",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1466140159706792041",
+        "1180944141291634728"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481609112818028554",
+      "threadId": "1481609117318774907",
+      "createdAt": 1773313539275
+    },
+    "8F3EBN": {
+      "id": "8F3EBN",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1481744161840304271",
+      "threadId": "1481744166613549237",
+      "createdAt": 1773345737415
+    },
+    "5KJWJ4": {
+      "id": "5KJWJ4",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1482146101120204835",
+      "threadId": "1482146106736513159",
+      "createdAt": 1773441567220
+    },
+    "IJFWGI": {
+      "id": "IJFWGI",
+      "hostId": "1180944141291634728",
+      "hostTag": "dxrrxry",
+      "format": "2v2",
+      "type": "Swift Game",
+      "perks": "Perks",
+      "region": "Asia",
+      "totalSpots": 4,
+      "players": [
+        "1180944141291634728"
+      ],
+      "status": "cancelled",
+      "guildId": "1476890438286966804",
+      "channelId": "1478757205699203082",
+      "messageId": "1482399578882965565",
+      "threadId": "1482399583471534141",
+      "createdAt": 1773502001004
+    }
+  },
+  "1180944141291634728": {
+    "xp": 1230,
+    "level": 13
+  },
+  "1242463735176626188": {
+    "xp": 110,
+    "level": 2
+  },
+  "1131898458723323944": {
+    "xp": 20,
+    "level": 1
+  },
+  "1460293159006376188": {
+    "xp": 10,
+    "level": 1
+  },
+  "1466140159706792041": {
+    "xp": 400,
+    "level": 5
+  }
+}
