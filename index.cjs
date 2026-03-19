@@ -5,7 +5,7 @@ const fs = require("fs");
 const {
   Client, GatewayIntentBits, Collection, REST, Routes,
   SlashCommandBuilder, EmbedBuilder, ActionRowBuilder,
-  ButtonBuilder, ButtonStyle, ChannelType
+  ButtonBuilder, ButtonStyle, ChannelType, PermissionsBitField
 } = require("discord.js");
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -23,6 +23,9 @@ const LEAGUE_HOST_ROLE    = "1478393978964414625";
 const LEAGUES_PING_ROLE   = "1476982714178474074";
 const GIVEAWAY_HOST_ROLE  = "1477003240569700452";
 const GIVEAWAY_CHANNELS   = ["1476903371624419400", "1476906626400125020"];
+const EVENT_HOST_ROLE     = "1479088956435070996";
+const EVENT_CHANNEL       = "1476903881849180172";
+const GENERAL_CHANNEL     = "1476890438945210471";
 
 const BONUS_ROLES = [
   { id: "1478394187593416756", name: "Server Booster", entries: 5 },
@@ -49,7 +52,8 @@ const COLOR = {
   DANGER:  0xDA373C,
   ACCENT:  0x5865F2,
   NEUTRAL: 0x4E5058,
-  GOLD:    0xF1C40F
+  GOLD:    0xF1C40F,
+  EVENT:   0x9B59B6
 };
 
 // ── Database ──────────────────────────────────────────────────────────────────
@@ -79,17 +83,13 @@ function trackMessages(id) {
   const user  = getUser(id);
   const today = new Date().toISOString().split("T")[0];
   const month = today.substring(0, 7);
-
   user.totalMessages = (user.totalMessages || 0) + 1;
   if (!user.dailyMessages)   user.dailyMessages   = {};
   if (!user.monthlyMessages) user.monthlyMessages = {};
-  user.dailyMessages[today]  = (user.dailyMessages[today]  || 0) + 1;
+  user.dailyMessages[today]   = (user.dailyMessages[today]   || 0) + 1;
   user.monthlyMessages[month] = (user.monthlyMessages[month] || 0) + 1;
-
-  // Keep only last 7 days and 3 months
   Object.keys(user.dailyMessages).sort().slice(0, -7).forEach(d => delete user.dailyMessages[d]);
   Object.keys(user.monthlyMessages).sort().slice(0, -3).forEach(m => delete user.monthlyMessages[m]);
-
   saveDB();
 }
 
@@ -147,16 +147,14 @@ function pickWinners(participants, count) {
 }
 
 function buildGiveawayEmbed(giveaway, ended = false) {
-  const totalEntries   = Object.values(giveaway.participants).reduce((a, b) => a + b, 0);
-  const uniqueCount    = Object.keys(giveaway.participants).length;
-  const hasReq         = giveaway.requiredDailyMessages || giveaway.requiredMonthlyMessages || giveaway.requiredTotalMessages;
+  const totalEntries = Object.values(giveaway.participants).reduce((a, b) => a + b, 0);
+  const uniqueCount  = Object.keys(giveaway.participants).length;
+  const hasReq       = giveaway.requiredDailyMessages || giveaway.requiredMonthlyMessages || giveaway.requiredTotalMessages;
 
   let desc = "";
   if (!ended) desc += `Click the **Enter** button to participate!\n\n`;
-
   desc += `**Winners:** ${giveaway.winners}\n`;
   desc += `**${ended ? "Ended" : "Ends"}:** <t:${Math.floor(giveaway.endsAt / 1000)}:R>\n\n`;
-
   desc += `**Bonus Entries**\n`;
   for (const r of BONUS_ROLES) desc += `<@&${r.id}> — ${r.entries} entries\n`;
 
@@ -171,7 +169,6 @@ function buildGiveawayEmbed(giveaway, ended = false) {
 
   if (giveaway.requiredRoleId) desc += `\n**Required Role:** <@&${giveaway.requiredRoleId}>\n`;
   if (giveaway.winnerRoleId)   desc += `\n**Winner Role:** <@&${giveaway.winnerRoleId}>\n`;
-
   desc += `\n**Participants:** ${uniqueCount} (${totalEntries} total entries)\n`;
   desc += `**Hosted by:** <@${giveaway.hostId}>`;
 
@@ -199,9 +196,7 @@ async function updateGiveawayEmbed(giveaway) {
         new ButtonBuilder().setCustomId(`gw_enter_${giveaway.id}`).setLabel("Enter").setStyle(ButtonStyle.Primary)
       )]
     });
-  } catch (e) {
-    console.error("updateGiveawayEmbed:", e.message);
-  }
+  } catch (e) { console.error("updateGiveawayEmbed:", e.message); }
 }
 
 async function endGiveaway(giveawayId) {
@@ -218,7 +213,6 @@ async function endGiveaway(giveawayId) {
     const channel = await guild.channels.fetch(giveaway.channelId);
     const msg     = await channel.messages.fetch(giveaway.messageId);
     await msg.edit({ embeds: [buildGiveawayEmbed(giveaway, true)], components: [] });
-
     if (giveaway.winnersList.length > 0) {
       await channel.send(
         `The giveaway for **${giveaway.prize}** has ended.\n` +
@@ -227,9 +221,7 @@ async function endGiveaway(giveawayId) {
     } else {
       await channel.send(`The giveaway for **${giveaway.prize}** has ended with no valid participants.`);
     }
-  } catch (e) {
-    console.error("endGiveaway embed:", e.message);
-  }
+  } catch (e) { console.error("endGiveaway embed:", e.message); }
 
   for (const winnerId of giveaway.winnersList) {
     try {
@@ -239,9 +231,7 @@ async function endGiveaway(giveawayId) {
         `Congratulations! You've won the giveaway of **${giveaway.prize}** in the server: **MDCL | Midnight Duels Competitive League**`
       );
       if (giveaway.winnerRoleId) await member.roles.add(giveaway.winnerRoleId);
-    } catch (e) {
-      console.error(`endGiveaway DM ${winnerId}:`, e.message);
-    }
+    } catch (e) { console.error(`endGiveaway DM ${winnerId}:`, e.message); }
   }
 
   giveawayTimers.delete(giveawayId);
@@ -260,7 +250,57 @@ function scheduleAllGiveaways() {
   }
 }
 
-// ── Client ────────────────────────────────────────────────────────────────────
+// ── Event Helpers ─────────────────────────────────────────────────────────────
+function getActiveEvent() { return db._activeEvent || null; }
+
+function parseRange(str) {
+  const match = str.trim().match(/^(\d+)\s*[-–]\s*(\d+)$/);
+  if (!match) return null;
+  const min = parseInt(match[1]), max = parseInt(match[2]);
+  if (min >= max || min < 0) return null;
+  return { min, max };
+}
+
+function randomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+let pendingEventConfig = null; // one pending event at a time (in-memory only)
+
+function buildEventEmbed(ev, status = "active") {
+  const endedLine = status === "ended" ? "\n\n**This event has ended.**" : "";
+  const desc =
+    `**Host:** <@${ev.hostId}>\n` +
+    `**Funder:** ${ev.funder}\n` +
+    `**Prize:** ${ev.prize}\n` +
+    `**Range:** ${ev.rangeMin}–${ev.rangeMax}\n\n` +
+    `**How Does the Event Work?**\n` +
+    `In This Event, you'll try to guess a randomly selected number within the given range.\n` +
+    `The first person to guess the correct number wins the prize for this event! ` +
+    `And you cannot say more than 2 numbers at once!\n\n` +
+    `**Where to participate:** <#${GENERAL_CHANNEL}>` +
+    endedLine;
+
+  return new EmbedBuilder()
+    .setColor(status === "ended" ? COLOR.NEUTRAL : COLOR.EVENT)
+    .setTitle("Guess the Number — Event")
+    .setDescription(desc)
+    .setTimestamp();
+}
+
+async function lockGeneral(guild) {
+  try {
+    const ch = await guild.channels.fetch(GENERAL_CHANNEL);
+    await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false });
+  } catch (e) { console.error("lockGeneral:", e.message); }
+}
+
+async function unlockGeneral(guild) {
+  try {
+    const ch = await guild.channels.fetch(GENERAL_CHANNEL);
+    await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null });
+  } catch (e) { console.error("unlockGeneral:", e.message); }
+}
+
+// ── Discord Client ────────────────────────────────────────────────────────────
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -271,7 +311,7 @@ const client = new Client({
 });
 client.commands = new Collection();
 
-// ── League Embeds / Logic ─────────────────────────────────────────────────────
+// ── League Utilities ──────────────────────────────────────────────────────────
 function buildProgressBar(filled, total) {
   const blocks = 10, f = Math.round((filled / total) * blocks);
   return `[${"█".repeat(f)}${"░".repeat(blocks - f)}]`;
@@ -319,9 +359,7 @@ async function updateLobbyMessage(league) {
           .setDisabled(isFull)
       )]
     });
-  } catch (e) {
-    console.error("updateLobbyMessage:", e.message);
-  }
+  } catch (e) { console.error("updateLobbyMessage:", e.message); }
 }
 
 async function handleJoin(interaction, leagueId) {
@@ -337,7 +375,6 @@ async function handleJoin(interaction, leagueId) {
   saveDB();
 
   const spotsLeft = league.totalSpots - league.players.length;
-
   if (league.threadId) {
     try {
       const guild  = await client.guilds.fetch(league.guildId);
@@ -641,7 +678,6 @@ const giveawayCommand = {
 
     const sub = interaction.options.getSubcommand();
 
-    // ── CREATE ────────────────────────────────────────────────────────────────
     if (sub === "create") {
       const prize    = interaction.options.getString("prize");
       const winners  = interaction.options.getInteger("winners");
@@ -676,12 +712,12 @@ const giveawayCommand = {
       setTimeout(() => pendingGiveaways.delete(pendingId), 5 * 60 * 1000);
 
       let previewDesc = `**Prize:** ${prize}\n**Winners:** ${winners}\n**Duration:** ${durStr}\n**Channel:** <#${chanId}>\n`;
-      if (reqDaily)              previewDesc += `**Required Daily Messages:** ${reqDaily}\n`;
-      if (reqMonthly)            previewDesc += `**Required Monthly Messages:** ${reqMonthly}\n`;
-      if (reqTotal)              previewDesc += `**Required Total Messages:** ${reqTotal}\n`;
-      if (bypassRoles.length)    previewDesc += `**Bypass Roles:** ${bypassRoles.map(r => `<@&${r}>`).join(", ")}\n`;
-      if (requiredRole)          previewDesc += `**Required Role:** <@&${requiredRole.id}>\n`;
-      if (winnerRole)            previewDesc += `**Winner Role:** <@&${winnerRole.id}>\n`;
+      if (reqDaily)           previewDesc += `**Required Daily Messages:** ${reqDaily}\n`;
+      if (reqMonthly)         previewDesc += `**Required Monthly Messages:** ${reqMonthly}\n`;
+      if (reqTotal)           previewDesc += `**Required Total Messages:** ${reqTotal}\n`;
+      if (bypassRoles.length) previewDesc += `**Bypass Roles:** ${bypassRoles.map(r => `<@&${r}>`).join(", ")}\n`;
+      if (requiredRole)       previewDesc += `**Required Role:** <@&${requiredRole.id}>\n`;
+      if (winnerRole)         previewDesc += `**Winner Role:** <@&${winnerRole.id}>\n`;
 
       return interaction.reply({
         embeds: [new EmbedBuilder()
@@ -699,7 +735,6 @@ const giveawayCommand = {
       });
     }
 
-    // ── DELETE ────────────────────────────────────────────────────────────────
     if (sub === "delete") {
       const gwId      = interaction.options.getString("id").toUpperCase();
       const giveaways = getGiveaways();
@@ -723,7 +758,6 @@ const giveawayCommand = {
       return interaction.reply({ content: `Giveaway **${gwId}** has been deleted.`, flags: 64 });
     }
 
-    // ── EDIT ──────────────────────────────────────────────────────────────────
     if (sub === "edit") {
       const gwId      = interaction.options.getString("id").toUpperCase();
       const giveaways = getGiveaways();
@@ -754,6 +788,130 @@ const giveawayCommand = {
   }
 };
 
+// ── /hostevent ────────────────────────────────────────────────────────────────
+const hostEventCommand = {
+  data: new SlashCommandBuilder()
+    .setName("hostevent")
+    .setDescription("Host a server event")
+    .addStringOption(opt => opt.setName("type").setDescription("Type of event").setRequired(true)
+      .addChoices({ name: "Guess the Number", value: "guess_the_number" })
+    )
+    .addStringOption(opt => opt.setName("range").setDescription("Number range e.g. 1-1000 or 200-300").setRequired(true))
+    .addStringOption(opt => opt.setName("prize").setDescription("Prize for the winner").setRequired(true))
+    .addStringOption(opt => opt.setName("funder").setDescription("Who is funding this event").setRequired(true)),
+
+  async execute(interaction) {
+    if (interaction.channelId !== EVENT_CHANNEL)
+      return interaction.reply({ content: `Events can only be hosted in <#${EVENT_CHANNEL}>.`, flags: 64 });
+    if (!interaction.member.roles.cache.has(EVENT_HOST_ROLE))
+      return interaction.reply({ content: `You do not have permission to host events. The **Event Host** role is required.`, flags: 64 });
+
+    if (getActiveEvent())
+      return interaction.reply({ content: `There is already an active event running. Use \`/endevent [id]\` to end it first.`, flags: 64 });
+
+    const rangeStr = interaction.options.getString("range");
+    const prize    = interaction.options.getString("prize");
+    const funder   = interaction.options.getString("funder");
+    const range    = parseRange(rangeStr);
+
+    if (!range)
+      return interaction.reply({ content: `Invalid range format. Use something like **1-1000** or **200-300** (min must be less than max).`, flags: 64 });
+
+    const secretNumber = randomInt(range.min, range.max);
+    const eventId      = generateId();
+
+    pendingEventConfig = {
+      id: eventId,
+      hostId: interaction.user.id,
+      guildId: interaction.guildId,
+      funder, prize,
+      rangeMin: range.min,
+      rangeMax: range.max,
+      secretNumber
+    };
+
+    // DM the host the event ID and secret number
+    try {
+      await interaction.user.send(
+        `Your Guess the Number event is ready.\n` +
+        `**Event ID:** \`${eventId}\`\n` +
+        `**Secret number:** ${secretNumber}\n` +
+        `**Range:** ${range.min}–${range.max}\n` +
+        `**Prize:** ${prize}\n\n` +
+        `Press **Start** in the event channel to begin.\n` +
+        `To end the event later, use \`/endevent id:${eventId}\`.`
+      );
+    } catch (e) {
+      console.error("hostevent DM:", e.message);
+    }
+
+    const previewDesc =
+      `**Event ID:** \`${eventId}\`\n` +
+      `**Host:** <@${interaction.user.id}>\n` +
+      `**Funder:** ${funder}\n` +
+      `**Prize:** ${prize}\n` +
+      `**Range:** ${range.min}–${range.max}\n\n` +
+      `The secret number and event ID have been sent to you via DM.\nPress **Start** when you are ready, or **Cancel** to abort.`;
+
+    await interaction.reply({
+      embeds: [new EmbedBuilder()
+        .setColor(COLOR.EVENT)
+        .setTitle("Event Preview — Guess the Number")
+        .setDescription(previewDesc)
+      ],
+      components: [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("event_start").setLabel("Start").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("event_cancel").setLabel("Cancel").setStyle(ButtonStyle.Danger)
+      )],
+      flags: 64
+    });
+  }
+};
+
+// ── /endevent ─────────────────────────────────────────────────────────────────
+const endEventCommand = {
+  data: new SlashCommandBuilder()
+    .setName("endevent")
+    .setDescription("End an active event and unlock general chat")
+    .addStringOption(opt => opt.setName("id").setDescription("Event ID").setRequired(true)),
+
+  async execute(interaction) {
+    if (!interaction.member.roles.cache.has(EVENT_HOST_ROLE))
+      return interaction.reply({ content: `You do not have permission to end events.`, flags: 64 });
+
+    const inputId = interaction.options.getString("id").toUpperCase();
+    const ev      = getActiveEvent();
+
+    if (!ev)
+      return interaction.reply({ content: `There is no active event to end.`, flags: 64 });
+    if (ev.id !== inputId)
+      return interaction.reply({ content: `Event ID **${inputId}** does not match the active event (\`${ev.id}\`).`, flags: 64 });
+
+    await doEndEvent(interaction.guild);
+    await interaction.reply({ content: `Event \`${inputId}\` has been ended and general chat has been unlocked.`, flags: 64 });
+  }
+};
+
+async function doEndEvent(guild) {
+  const ev = getActiveEvent();
+  if (!ev) return;
+
+  // Update event message to show ended
+  try {
+    const eventCh = await guild.channels.fetch(EVENT_CHANNEL);
+    if (ev.eventMessageId) {
+      const msg = await eventCh.messages.fetch(ev.eventMessageId);
+      await msg.edit({ embeds: [buildEventEmbed(ev, "ended")], components: [] });
+    }
+  } catch (e) { console.error("doEndEvent event msg:", e.message); }
+
+  // Unlock general chat
+  await unlockGeneral(guild);
+
+  db._activeEvent = null;
+  saveDB();
+}
+
 // ── Register Commands ─────────────────────────────────────────────────────────
 client.commands.set(rankCommand.data.name,         rankCommand);
 client.commands.set(leaderboardCommand.data.name,  leaderboardCommand);
@@ -761,6 +919,8 @@ client.commands.set(hostLeagueCommand.data.name,   hostLeagueCommand);
 client.commands.set(joinLeagueCommand.data.name,   joinLeagueCommand);
 client.commands.set(cancelLeagueCommand.data.name, cancelLeagueCommand);
 client.commands.set(giveawayCommand.data.name,     giveawayCommand);
+client.commands.set(hostEventCommand.data.name,    hostEventCommand);
+client.commands.set(endEventCommand.data.name,     endEventCommand);
 
 async function registerCommands() {
   const rest = new REST({ version: "10" }).setToken(TOKEN);
@@ -773,7 +933,9 @@ async function registerCommands() {
         hostLeagueCommand.data.toJSON(),
         joinLeagueCommand.data.toJSON(),
         cancelLeagueCommand.data.toJSON(),
-        giveawayCommand.data.toJSON()
+        giveawayCommand.data.toJSON(),
+        hostEventCommand.data.toJSON(),
+        endEventCommand.data.toJSON()
       ]
     });
     console.log("Slash commands registered.");
@@ -807,7 +969,6 @@ async function handleGiveawayEntry(interaction, giveawayId) {
     const user  = getUser(interaction.user.id);
     const today = new Date().toISOString().split("T")[0];
     const month = today.substring(0, 7);
-
     if (giveaway.requiredDailyMessages) {
       const count = (user.dailyMessages && user.dailyMessages[today]) || 0;
       if (count < giveaway.requiredDailyMessages)
@@ -830,7 +991,6 @@ async function handleGiveawayEntry(interaction, giveawayId) {
 
   giveaway.participants[interaction.user.id] = entries;
   saveDB();
-
   await updateGiveawayEmbed(giveaway);
   return interaction.editReply({
     content: `You have entered with **${entries}** ${entries === 1 ? "entry" : "entries"}. Good luck.`
@@ -841,6 +1001,12 @@ async function handleGiveawayEntry(interaction, giveawayId) {
 client.on("ready", () => {
   console.log(`Online as ${client.user.tag}`);
   scheduleAllGiveaways();
+  // If bot restarted mid-event, mark it as ended (can't recover secret number from memory)
+  if (db._activeEvent) {
+    console.log("Warning: active event found on startup — it will need to be restarted with /hostevent.");
+    db._activeEvent = null;
+    saveDB();
+  }
 });
 
 client.on("interactionCreate", async interaction => {
@@ -850,8 +1016,10 @@ client.on("interactionCreate", async interaction => {
     try { await cmd.execute(interaction); }
     catch (err) {
       console.error("slash cmd error:", err);
-      if (!interaction.replied && !interaction.deferred)
-        await interaction.reply({ content: "An error occurred.", flags: 64 });
+      try {
+        if (!interaction.replied && !interaction.deferred)
+          await interaction.reply({ content: "An error occurred.", flags: 64 });
+      } catch (_) {}
     }
     return;
   }
@@ -859,24 +1027,27 @@ client.on("interactionCreate", async interaction => {
   if (interaction.isButton()) {
     const id = interaction.customId;
 
+    // ── League join ────────────────────────────────────────────────────────
     if (id.startsWith("join_")) {
       await handleJoin(interaction, id.replace("join_", ""));
       return;
     }
 
+    // ── Giveaway enter ─────────────────────────────────────────────────────
     if (id.startsWith("gw_enter_")) {
       await handleGiveawayEntry(interaction, id.replace("gw_enter_", ""));
       return;
     }
 
+    // ── Giveaway save ──────────────────────────────────────────────────────
     if (id.startsWith("gw_save_")) {
       const pendingId = id.replace("gw_save_", "");
       const config    = pendingGiveaways.get(pendingId);
       if (!config)
         return interaction.reply({ content: "This preview has expired. Run `/giveaway create` again.", flags: 64 });
 
-      const gwId     = generateId();
-      const endsAt   = Date.now() + config.duration;
+      const gwId    = generateId();
+      const endsAt  = Date.now() + config.duration;
       const giveaway = { id: gwId, ...config, endsAt, status: "active", participants: {}, winnersList: [], messageId: null };
       const giveaways = getGiveaways();
       giveaways[gwId] = giveaway;
@@ -906,11 +1077,12 @@ client.on("interactionCreate", async interaction => {
         });
       } catch (e) {
         console.error("gw_save:", e.message);
-        await interaction.reply({ content: "Failed to post the giveaway. Check bot permissions in that channel.", flags: 64 });
+        try { await interaction.reply({ content: "Failed to post the giveaway. Check bot permissions in that channel.", flags: 64 }); } catch (_) {}
       }
       return;
     }
 
+    // ── Giveaway edit (preview) ────────────────────────────────────────────
     if (id.startsWith("gw_edit_")) {
       return interaction.reply({
         content: "To adjust settings, click **Cancel** and re-run `/giveaway create` with updated options.",
@@ -918,6 +1090,7 @@ client.on("interactionCreate", async interaction => {
       });
     }
 
+    // ── Giveaway cancel (preview) ──────────────────────────────────────────
     if (id.startsWith("gw_cancel_")) {
       pendingGiveaways.delete(id.replace("gw_cancel_", ""));
       return interaction.update({
@@ -925,13 +1098,126 @@ client.on("interactionCreate", async interaction => {
         components: []
       });
     }
+
+    // ── Event start ────────────────────────────────────────────────────────
+    if (id === "event_start") {
+      if (!pendingEventConfig || pendingEventConfig.hostId !== interaction.user.id)
+        return interaction.reply({ content: "No pending event found, or you are not the host.", flags: 64 });
+      if (getActiveEvent())
+        return interaction.reply({ content: "An event is already active.", flags: 64 });
+
+      const ev = { ...pendingEventConfig, eventMessageId: null, status: "active" };
+      pendingEventConfig = null;
+
+      try {
+        const guild      = await client.guilds.fetch(ev.guildId);
+        const eventCh    = await guild.channels.fetch(EVENT_CHANNEL);
+        const eventEmbed = buildEventEmbed(ev, "active");
+
+        const msg = await eventCh.send({
+          content: `@everyone`,
+          embeds:  [eventEmbed],
+          components: [new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId("event_end").setLabel("End Event").setStyle(ButtonStyle.Danger)
+          )],
+          allowedMentions: { parse: ["everyone"] }
+        });
+
+        ev.eventMessageId = msg.id;
+        db._activeEvent   = ev;
+        saveDB();
+
+        await interaction.update({
+          embeds: [new EmbedBuilder()
+            .setColor(COLOR.SUCCESS)
+            .setTitle("Event Started")
+            .setDescription(`The event is now live. Players can guess in <#${GENERAL_CHANNEL}>.`)
+          ],
+          components: []
+        });
+      } catch (e) {
+        console.error("event_start:", e.message);
+        try { await interaction.reply({ content: "Failed to start the event. Check bot permissions.", flags: 64 }); } catch (_) {}
+      }
+      return;
+    }
+
+    // ── Event cancel (preview) ─────────────────────────────────────────────
+    if (id === "event_cancel") {
+      if (pendingEventConfig && pendingEventConfig.hostId === interaction.user.id)
+        pendingEventConfig = null;
+      return interaction.update({
+        embeds: [new EmbedBuilder().setColor(COLOR.DANGER).setTitle("Event Cancelled").setDescription("The event was not started.")],
+        components: []
+      });
+    }
+
+    // ── Event end (button on live embed) ───────────────────────────────────
+    if (id === "event_end") {
+      const ev = getActiveEvent();
+      if (!ev)
+        return interaction.reply({ content: "No active event found.", flags: 64 });
+      if (!interaction.member.roles.cache.has(EVENT_HOST_ROLE))
+        return interaction.reply({ content: "You do not have permission to end events.", flags: 64 });
+
+      await interaction.deferReply({ flags: 64 });
+      await doEndEvent(interaction.guild);
+      return interaction.editReply({ content: `Event \`${ev.id}\` has been ended and general chat has been unlocked.` });
+    }
   }
 });
 
-client.on("messageCreate", msg => {
+// ── Message Handler ───────────────────────────────────────────────────────────
+client.on("messageCreate", async msg => {
   if (msg.author.bot) return;
+
   addXP(msg.author.id, 10);
   trackMessages(msg.author.id);
+
+  // Guess the Number event check
+  if (msg.channelId !== GENERAL_CHANNEL) return;
+  const ev = getActiveEvent();
+  if (!ev || ev.status !== "active") return;
+
+  const numbers = [...msg.content.matchAll(/\b(\d+)\b/g)].map(m => parseInt(m[1]));
+  if (!numbers.length) return;
+
+  // Warn if more than 2 numbers
+  if (numbers.length > 2) {
+    try { await msg.reply("You cannot guess more than 2 numbers at once!"); } catch (_) {}
+    return;
+  }
+
+  if (numbers.includes(ev.secretNumber)) {
+    // Mark as won but keep active so host must manually end with /endevent
+    ev.status = "won";
+    db._activeEvent = ev;
+    saveDB();
+
+    // Lock general chat
+    try {
+      await lockGeneral(msg.guild);
+    } catch (e) { console.error("lock general:", e.message); }
+
+    // DM the host
+    try {
+      const host = await client.users.fetch(ev.hostId);
+      await host.send(
+        `**${msg.author.username}** has won the event! The number **${ev.secretNumber}** was guessed!\n` +
+        `Use \`/endevent id:${ev.id}\` to officially end the event and unlock general chat.`
+      );
+    } catch (e) { console.error("event winner DM:", e.message); }
+
+    // Announce in event channel
+    try {
+      const eventCh = await msg.guild.channels.fetch(EVENT_CHANNEL);
+      await eventCh.send(
+        `The number **${ev.secretNumber}** was guessed by **${msg.author.username}**!\n` +
+        `Congratulations <@${msg.author.id}>! Contact the host to claim your prize: **${ev.prize}**\n\n` +
+        `General chat is currently locked. The host will unlock it shortly.`
+      );
+    } catch (e) { console.error("event winner announce:", e.message); }
+  }
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
@@ -940,3 +1226,4 @@ client.on("messageCreate", msg => {
   console.log("Connecting to Discord...");
   await client.login(TOKEN);
 })();
+
